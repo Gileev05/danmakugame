@@ -32,6 +32,10 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Build
+        env:
+          # Секрет репозитория Settings → Secrets and variables → Actions.
+          # Если секрет не задан, Метрика просто не подключится.
+          VITE_YM_COUNTER_ID: ${{ secrets.YM_COUNTER_ID }}
         run: npm run build
 
       - name: Verify build
