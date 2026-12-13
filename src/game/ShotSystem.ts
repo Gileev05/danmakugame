@@ -36,6 +36,7 @@ export class ShotSystem {
   private power = 0;
   private fireRateMultiplier = 1;
   private controlScheme: ControlScheme = 'keyboard';
+  private touchFire = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -69,8 +70,16 @@ export class ShotSystem {
     this.controlScheme = scheme;
   }
 
-  /** Стрельба: Z на клавиатуре или ЛКМ в схеме с мышью. */
+  /** Стрельба с сенсорной кнопки «Огонь». */
+  setTouchFire(firing: boolean): void {
+    this.touchFire = firing;
+  }
+
+  /** Стрельба: Z на клавиатуре, ЛКМ в схеме с мышью или кнопка на телефоне. */
   private isFireDown(): boolean {
+    if (this.controlScheme === 'touch') {
+      return this.touchFire;
+    }
     if (this.controlScheme === 'mouse') {
       return this.scene.input.activePointer.leftButtonDown();
     }

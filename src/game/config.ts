@@ -14,6 +14,11 @@ export function createGame(parent: string): Phaser.Game {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
+    // Телефон: до 3 одновременных касаний (движение + огонь + способность).
+    input: {
+      activePointers: 3,
+      touch: { capture: true },
+    },
   };
 
   return new Phaser.Game(config);

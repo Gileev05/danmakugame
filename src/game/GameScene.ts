@@ -5,6 +5,7 @@ import { EnemyManager } from './EnemyManager';
 import { ItemManager } from './ItemManager';
 import { MenuManager } from './MenuManager';
 import { AbilityManager } from './AbilityManager';
+import { TouchControls } from './TouchControls';
 import {
   PLAYER_LIVES,
   PLAYER_Y_MARGIN,
@@ -38,6 +39,7 @@ import {
   UI_VALUE_COLOR,
   UI_HEART_COLOR,
   UI_HEART_EMPTY_COLOR,
+  isTouchDevice,
 } from './constants';
 import { ShotType, ItemType, BulletKind, EnemyType, Difficulty, ControlScheme } from './types';
 
@@ -48,6 +50,7 @@ export class GameScene extends Phaser.Scene {
   private itemManager!: ItemManager;
   private menuManager!: MenuManager;
   private abilityManager!: AbilityManager;
+  private touchControls!: TouchControls;
   private fireKey!: Phaser.Input.Keyboard.Key;
   private xKey!: Phaser.Input.Keyboard.Key;
   private escKey!: Phaser.Input.Keyboard.Key;
@@ -121,7 +124,8 @@ export class GameScene extends Phaser.Scene {
       () => this.isAbilityDown(),
       () => this.healPlayer(),
     );
-    this.menuManager = new MenuManager(this, cursors, this.enterKey);
+    this.touchControls = new TouchControls(this);
+    this.menuManager = new MenuManager(this, cursors, this.enterKey, isTouchDevice());
 
     // Боковая панель UI справа: игровое поле остаётся шириной PLAYFIELD_WIDTH.
     this.add
@@ -202,16 +206,41 @@ export class GameScene extends Phaser.Scene {
     this.updateHud();
     this.updateAbilityHud();
 
+    // Кнопка паузы внизу панели: удобна и на телефоне, где нет Esc.
+    const pauseX = PLAYFIELD_WIDTH + UI_PANEL_WIDTH / 2;
+    const pauseY = height - 40;
+    this.add
+      .circle(pauseX, pauseY, 22, 0x334155, 0.5)
+      .setStrokeStyle(2, 0x94a3b8, 0.9)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.togglePause());
+    this.add
+      .text(pauseX, pauseY, 'II', {
+        fontFamily: 'system-ui, sans-serif',
+        fontSize: '20px',
+        color: '#e2e8f0',
+      })
+      .setOrigin(0.5);
+
     // Перед началом игры — выбор схемы управления.
     this.menuManager.startControlSelection(CONTROL_OPTIONS, (scheme) => {
       this.controlScheme = scheme;
       this.player.setControlScheme(scheme);
       this.shotSystem.setControlScheme(scheme);
       this.menuManager.setControlScheme(scheme);
+      this.touchControls.setEnabled(scheme === 'touch');
     });
   }
 
   update(_time: number, delta: number): void {
+    // Сенсорные элементы показываем только в бою по сенсорной схеме.
+    this.touchControls.setEnabled(
+      this.controlScheme === 'touch' &&
+        !this.gameOver &&
+        !this.paused &&
+        !this.menuManager.isChoosing(),
+    );
+
     if (this.gameOver) return;
 
     if (this.paused) return;
@@ -221,6 +250,11 @@ export class GameScene extends Phaser.Scene {
       this.menuManager.update();
       return;
     }
+
+    // Обновляем сенсорное состояние до опроса стрельбы и способности.
+    this.touchControls.update();
+    this.player.setTouchMove(this.touchControls.moveVectorX, this.touchControls.moveVectorY);
+    this.shotSystem.setTouchFire(this.touchControls.isFiring);
 
     const seconds = delta / 1000;
 
@@ -300,8 +334,11 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** Кнопка способности: X на клавиатуре или ПКМ в схеме с мышью. */
+  /** Кнопка способности: X, ПКМ или сенсорная кнопка «Умение». */
   private isAbilityDown(): boolean {
+    if (this.controlScheme === 'touch') {
+      return this.touchControls.isAbilityDown;
+    }
     if (this.controlScheme === 'mouse') {
       return this.input.activePointer.rightButtonDown();
     }
@@ -539,7 +576,7 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     const hint = this.add
-      .text(width / 2, height / 2 + 40, 'Esc — продолжить', {
+      .text(width / 2, height / 2 + 40, 'Esc или кнопка «II» — продолжить', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '20px',
         color: '#94a3b8',

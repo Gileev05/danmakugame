@@ -20,6 +20,8 @@ export class Player {
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd: Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key>;
   private controlScheme: ControlScheme = 'keyboard';
+  private touchMoveX = 0;
+  private touchMoveY = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.scene = scene;
@@ -66,6 +68,12 @@ export class Player {
     this.controlScheme = scheme;
   }
 
+  /** Вектор движения из сенсорного джойстика (по модулю ≤ 1). */
+  setTouchMove(x: number, y: number): void {
+    this.touchMoveX = x;
+    this.touchMoveY = y;
+  }
+
   update(seconds: number): void {
     this.move(seconds);
     this.keepOnScreen();
@@ -86,6 +94,14 @@ export class Player {
   }
 
   private move(seconds: number): void {
+    // Сенсорный джойстик уже даёт нормированный вектор — двигаем аналогово.
+    if (this.controlScheme === 'touch') {
+      if (this.touchMoveX === 0 && this.touchMoveY === 0) return;
+      this.sprite.x += this.touchMoveX * PLAYER_SPEED * seconds;
+      this.sprite.y += this.touchMoveY * PLAYER_SPEED * seconds;
+      return;
+    }
+
     let dx = 0;
     let dy = 0;
 

@@ -2,8 +2,8 @@
 
 export type EnemyType = 'flyer' | 'shooter' | 'hexagon' | 'split';
 
-/** Схема управления: клавиатура или клавиатура + мышь. */
-export type ControlScheme = 'keyboard' | 'mouse';
+/** Схема управления: клавиатура, клавиатура + мышь или сенсор (телефон). */
+export type ControlScheme = 'keyboard' | 'mouse' | 'touch';
 
 /** Описание схемы управления для стартового меню. */
 export interface ControlOption {

@@ -170,9 +170,32 @@ export const CONTROL_OPTIONS: ControlOption[] = [
     name: 'Клавиатура + мышь',
     desc: 'WASD — движение, ЛКМ — стрельба, ПКМ — способность',
   },
+  {
+    scheme: 'touch',
+    name: 'Сенсор (телефон)',
+    desc: 'Джойстик слева, кнопки «Огонь» и «Умение» справа',
+  },
 ];
 export const CONTROL_MENU_START_Y = -40; // первая строка меню от центра
 export const CONTROL_MENU_STEP_Y = 90; // шаг между строками
+
+// ── Сенсорное управление (телефон) ──────────────────────
+// Плавающий джойстик: появляется в точке касания в левой части поля.
+export const TOUCH_JOYSTICK_REGION_RATIO = 0.6; // доля ширины поля под джойстик
+export const TOUCH_JOYSTICK_RADIUS = 60; // максимальный вылет ручки
+export const TOUCH_JOYSTICK_KNOB_RADIUS = 26; // размер ручки
+export const TOUCH_JOYSTICK_HINT_X = 110; // подсказка-джойстик, когда рука не на экране
+export const TOUCH_JOYSTICK_HINT_Y = 540;
+export const TOUCH_FIRE_BUTTON_X = 500; // кнопка «Огонь»
+export const TOUCH_FIRE_BUTTON_Y = 555;
+export const TOUCH_FIRE_BUTTON_RADIUS = 46;
+export const TOUCH_ABILITY_BUTTON_X = 500; // кнопка «Умение»
+export const TOUCH_ABILITY_BUTTON_Y = 445;
+export const TOUCH_ABILITY_BUTTON_RADIUS = 36;
+export const TOUCH_CONTROL_COLOR = 0x38bdf8;
+export const TOUCH_FIRE_COLOR = 0xfacc15;
+export const TOUCH_ABILITY_COLOR = 0xf472b6;
+export const TOUCH_HIT_PADDING = 12; // запас к радиусу кнопки для пальца
 
 // ── Фазы ────────────────────────────────────────────────
 export const SPAWN_RATE_MIN = 0.5; // спавнрейт при силе 0.00 (до 100% при силе 4.00)
@@ -224,4 +247,13 @@ export function getShotTier(power: number): number {
   if (power >= 2) return 2;
   if (power >= 1) return 1;
   return 0;
+}
+
+/**
+ * Похоже ли устройство на телефон/планшет: основной указатель — палец.
+ * Используется, чтобы по умолчанию предложить сенсорную схему управления.
+ */
+export function isTouchDevice(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(pointer: coarse)').matches;
 }

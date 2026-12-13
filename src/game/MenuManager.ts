@@ -90,15 +90,18 @@ export class MenuManager {
   private controlScheme: ControlScheme = 'keyboard';
   private navUpKey!: Phaser.Input.Keyboard.Key;
   private navDownKey!: Phaser.Input.Keyboard.Key;
+  private isTouchDevice: boolean;
 
   constructor(
     scene: Phaser.Scene,
     cursors: Phaser.Types.Input.Keyboard.CursorKeys,
     enterKey: Phaser.Input.Keyboard.Key,
+    isTouchDevice: boolean,
   ) {
     this.scene = scene;
     this.cursors = cursors;
     this.enterKey = enterKey;
+    this.isTouchDevice = isTouchDevice;
 
     const keyboard = scene.input.keyboard;
     if (!keyboard) {
@@ -121,9 +124,23 @@ export class MenuManager {
     return this.controlScheme === 'mouse' ? this.navDownKey.isDown : this.cursors.down.isDown;
   }
 
-  /** Подсказка навигации: W/S в схеме WASD, стрелки в клавиатурной. */
+  /** Подсказка навигации: W/S в схеме WASD, стрелки в клавиатурной, тап на телефоне. */
   private navHint(): string {
+    if (this.controlScheme === 'touch') return 'Коснись варианта, чтобы выбрать';
     return `${this.controlScheme === 'mouse' ? 'W S' : '↑ ↓'} — выбор, Enter — подтвердить`;
+  }
+
+  /** Прозрачная зона на строку меню: тап по варианту сразу выбирает его (телефон). */
+  private addTapZone(
+    objects: Phaser.GameObjects.GameObject[],
+    y: number,
+    step: number,
+    onTap: () => void,
+  ): void {
+    const { width } = this.scene.scale;
+    const zone = this.scene.add.zone(width / 2, y, width, step * 0.8).setInteractive();
+    zone.on('pointerdown', onTap);
+    objects.push(zone);
   }
 
   isChoosing(): boolean {
@@ -219,6 +236,13 @@ export class MenuManager {
       this.shotMenuMarker,
       hint,
     ];
+
+    for (let i = 0; i < SHOT_TYPES.length; i++) {
+      const index = i;
+      this.addTapZone(this.shotMenuObjects, startY + i * SHOT_MENU_STEP_Y, SHOT_MENU_STEP_Y, () =>
+        this.chooseShot(SHOT_TYPES[index]),
+      );
+    }
 
     this.highlightShotOption();
   }
@@ -389,6 +413,16 @@ export class MenuManager {
       this.difficultyMenuMarker,
       hint,
     ];
+
+    for (let i = 0; i < this.difficultyOptions.length; i++) {
+      const index = i;
+      this.addTapZone(
+        this.difficultyMenuObjects,
+        startY + i * DIFF_MENU_STEP_Y,
+        DIFF_MENU_STEP_Y,
+        () => this.chooseDifficulty(this.difficultyOptions[index].diff),
+      );
+    }
 
     this.highlightDifficultyOption();
   }
@@ -569,6 +603,16 @@ export class MenuManager {
       hint,
     ];
 
+    for (let i = 0; i < this.abilityOptions.length; i++) {
+      const index = i;
+      this.addTapZone(
+        this.abilityMenuObjects,
+        startY + i * ABILITY_MENU_STEP_Y,
+        ABILITY_MENU_STEP_Y,
+        () => this.chooseAbility(this.abilityOptions[index].ability),
+      );
+    }
+
     this.highlightAbilityOption();
   }
 
@@ -663,6 +707,11 @@ export class MenuManager {
     this.onControlChosen = onChosen;
     this.choosingControl = true;
     this.controlMenuIndex = 0;
+    // На телефоне сразу подсвечиваем сенсорную схему.
+    if (this.isTouchDevice) {
+      const touchIndex = this.controlOptions.findIndex((o) => o.scheme === 'touch');
+      if (touchIndex >= 0) this.controlMenuIndex = touchIndex;
+    }
     this.controlMenuTexts = [];
     this.controlMenuDescTexts = [];
     // Клавиши, зажатые до открытия меню, не должны сразу сработать.
@@ -716,7 +765,7 @@ export class MenuManager {
       .setOrigin(0.5);
 
     const hint = this.scene.add
-      .text(width / 2, height - 40, '↑ ↓ — выбор, Enter — начать игру', {
+      .text(width / 2, height - 40, 'Коснись варианта или ↑ ↓ + Enter', {
         fontFamily: 'system-ui, sans-serif',
         fontSize: '18px',
         color: '#94a3b8',
@@ -732,6 +781,16 @@ export class MenuManager {
       this.controlMenuMarker,
       hint,
     ];
+
+    for (let i = 0; i < this.controlOptions.length; i++) {
+      const index = i;
+      this.addTapZone(
+        this.controlMenuObjects,
+        startY + i * CONTROL_MENU_STEP_Y,
+        CONTROL_MENU_STEP_Y,
+        () => this.chooseControl(this.controlOptions[index].scheme),
+      );
+    }
 
     this.highlightControlOption();
   }

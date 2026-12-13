@@ -20,12 +20,30 @@ body,
 
 body {
   overflow: hidden;
+  /* Телефон: не даём странице скроллиться и зумиться от жестов игры. */
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #app {
   display: grid;
   place-items: center;
   padding: 16px;
+  touch-action: none;
+}
+
+/* На телефонах отдаём игре максимум места. */
+@media (max-width: 820px) {
+  #app {
+    padding: 0;
+  }
+
+  #game {
+    border: none;
+    border-radius: 0;
+  }
 }
 
 #game {
