@@ -42,6 +42,7 @@ import {
   isTouchDevice,
 } from './constants';
 import { ShotType, ItemType, BulletKind, EnemyType, Difficulty, ControlScheme } from './types';
+import { GameEvent, trackEvent } from '../analytics/events';
 
 export class GameScene extends Phaser.Scene {
   private player!: Player;
@@ -74,6 +75,8 @@ export class GameScene extends Phaser.Scene {
   private paused = false;
   private pauseOverlay: Phaser.GameObjects.GameObject[] = [];
   private respawnInvulnUntil = 0;
+  private runStartTime = 0;
+  private powerMaxReached = false;
 
   constructor() {
     super('GameScene');
@@ -94,6 +97,7 @@ export class GameScene extends Phaser.Scene {
     this.paused = false;
     this.pauseOverlay = [];
     this.respawnInvulnUntil = 0;
+    this.powerMaxReached = false;
 
     const { height } = this.scale;
 
@@ -123,6 +127,7 @@ export class GameScene extends Phaser.Scene {
       this.shotSystem,
       () => this.isAbilityDown(),
       () => this.healPlayer(),
+      (ability) => trackEvent(GameEvent.AbilityUsed, { ability }),
     );
     this.touchControls = new TouchControls(this);
     this.menuManager = new MenuManager(this, cursors, this.enterKey, isTouchDevice());
@@ -229,6 +234,10 @@ export class GameScene extends Phaser.Scene {
       this.shotSystem.setControlScheme(scheme);
       this.menuManager.setControlScheme(scheme);
       this.touchControls.setEnabled(scheme === 'touch');
+      // Игрок выбрал управление — с этого момента начинается забег.
+      this.runStartTime = this.time.now;
+      trackEvent(GameEvent.ControlSelected, { scheme });
+      trackEvent(GameEvent.GameStart, { control: scheme });
     });
   }
 
@@ -278,6 +287,11 @@ export class GameScene extends Phaser.Scene {
       this.score += SCORE_ITEM_VALUE;
     } else {
       this.power = Math.min(POWER_MAX, this.power + POWER_PER_ITEM);
+      // Максимум силы фиксируем один раз за забег.
+      if (this.power >= POWER_MAX && !this.powerMaxReached) {
+        this.powerMaxReached = true;
+        trackEvent(GameEvent.PowerMax);
+      }
     }
     this.updateHud();
   }
@@ -293,6 +307,7 @@ export class GameScene extends Phaser.Scene {
       // Убрать лазер, если он был нарисован до выбора.
       this.shotSystem.clearLaser();
       this.updateHud();
+      trackEvent(GameEvent.ShotSelected, { type });
       this.startDifficultySelection();
     });
   }
@@ -314,6 +329,7 @@ export class GameScene extends Phaser.Scene {
         if (diff !== null) {
           this.difficultyPool = this.difficultyPool.filter((d) => d !== diff);
           this.enemyManager.addDifficulty(diff);
+          trackEvent(GameEvent.DifficultySelected, { difficulty: diff });
         }
         this.nextDifficultyPower += 1.0;
       },
@@ -331,6 +347,7 @@ export class GameScene extends Phaser.Scene {
     this.menuManager.startAbilitySelection(ABILITY_OPTIONS, (ability) => {
       this.abilityManager.setAbility(ability);
       this.updateAbilityHud();
+      trackEvent(GameEvent.AbilitySelected, { ability });
     });
   }
 
@@ -620,6 +637,12 @@ export class GameScene extends Phaser.Scene {
 
   private endGame(): void {
     this.gameOver = true;
+    trackEvent(GameEvent.GameOver, {
+      score: this.score,
+      power: Number(this.power.toFixed(2)),
+      shot: this.shotType ?? 'none',
+      duration_sec: Math.round((this.time.now - this.runStartTime) / 1000),
+    });
 
     this.player.setVisible(false);
     this.clearGameplayObjects();

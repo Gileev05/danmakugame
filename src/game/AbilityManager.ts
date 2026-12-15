@@ -23,6 +23,7 @@ export class AbilityManager {
   private shotSystem: ShotSystem;
   private isTriggerDown: () => boolean;
   private onHeal: () => boolean;
+  private onAbilityUsed: (type: AbilityType) => void;
 
   private option: AbilityOption | null = null;
   private cooldownMs = 0;
@@ -36,12 +37,14 @@ export class AbilityManager {
     shotSystem: ShotSystem,
     isTriggerDown: () => boolean,
     onHeal: () => boolean,
+    onAbilityUsed: (type: AbilityType) => void,
   ) {
     this.enemyManager = enemyManager;
     this.itemManager = itemManager;
     this.shotSystem = shotSystem;
     this.isTriggerDown = isTriggerDown;
     this.onHeal = onHeal;
+    this.onAbilityUsed = onAbilityUsed;
 
     this.handlers = {
       blank: () => this.activateBlank(),
@@ -94,7 +97,10 @@ export class AbilityManager {
   private tryActivate(): void {
     if (!this.option || this.cooldownMs > 0) return;
     const used = this.handlers[this.option.ability]();
-    if (used) this.cooldownMs = this.option.cooldownMs;
+    if (used) {
+      this.cooldownMs = this.option.cooldownMs;
+      this.onAbilityUsed(this.option.ability);
+    }
   }
 
   /** «Пустышка»: убрать все вражеские пули и на время запретить стрельбу. */
